@@ -7,9 +7,9 @@ use App\Models\BikeModel;
 use App\Models\BikeUnit;
 use App\Models\RentalRate;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -152,11 +152,11 @@ class BikeInventoryTest extends TestCase
 
         $this->get('/bikes')
             ->assertOk()
-            ->assertSee('4 hours')
+            ->assertSee('Empat jam pertama')
             ->assertSee('Rp 35.000')
-            ->assertSee('Additional hour')
+            ->assertSee('Setiap jam tambahan')
             ->assertSee('Rp 10.000')
-            ->assertSee('24 hours')
+            ->assertSee('Tarif maksimal 7–24 jam')
             ->assertSee('Rp 60.000')
             ->assertDontSee('Booking is not available in this phase.')
             ->assertDontSee('Online booking is not part of this phase.');
@@ -167,7 +167,7 @@ class BikeInventoryTest extends TestCase
             ->assertSee('Rp 10.000')
             ->assertSee('Rp 60.000')
             ->assertDontSee('Availability for selected dates will be added with online booking.')
-            ->assertSee('Log in to book');
+            ->assertSee('Masuk untuk memesan');
     }
 
     public function test_database_rejects_nonpositive_global_rental_rates(): void
@@ -341,13 +341,13 @@ class BikeInventoryTest extends TestCase
 
         $this->get('/bikes')
             ->assertOk()
-            ->assertSee('1 operational unit(s)')
+            ->assertSee('1 unit operasional')
             ->assertDontSee('GW-PRIVATE-001')
             ->assertDontSee('PRIVATE MAINTENANCE NOTE');
 
         $this->get('/bikes/'.$bikeModel->slug)
             ->assertOk()
-            ->assertSee('1 operational unit(s)')
+            ->assertSee('1 unit operasional')
             ->assertDontSee('GW-PRIVATE-001')
             ->assertDontSee('PRIVATE MAINTENANCE NOTE');
     }
@@ -370,7 +370,7 @@ class BikeInventoryTest extends TestCase
             ->assertOk()
             ->assertSee('Road Model 1')
             ->assertDontSee('Different Bike')
-            ->assertSee('Next');
+            ->assertSee('Selanjutnya');
 
         $this->get('/bikes?q=RoadBrand&category=road&page=2')
             ->assertOk()

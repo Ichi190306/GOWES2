@@ -1,90 +1,44 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# GOWES
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+GOWES adalah aplikasi penyewaan sepeda yang dibangun dengan Laravel 12, Blade, dan MySQL. Implementasi saat ini mencakup Authentication & Authorization, Inventory Management, serta Booking & Payment.
 
-## GOWES local setup
+## Menjalankan secara lokal
 
-GOWES uses Laravel 12, Blade, and MySQL. Create the `gowes` database locally, configure `.env`, then run:
+Atur koneksi MySQL lokal di `.env` dan gunakan akun aplikasi khusus. Simpan kredensial di `.env`; jangan gunakan akun MySQL `root` untuk aplikasi. Pastikan database yang dipilih sudah tersedia dan memiliki skema GOWES yang sesuai sebelum menjalankan aplikasi.
 
 ```powershell
-php artisan migrate
 php artisan storage:link
 php artisan serve
 ```
 
-Use a dedicated local MySQL account for the application; keep its password in `.env`. PHPUnit uses the separate `gowes_test_app` account and the ignored `.env.testing` file, scoped to `gowes_test`.
+Untuk database lokal yang baru dibuat, jalankan migration hanya setelah target koneksi diverifikasi. Jangan gunakan perintah reset database terhadap database yang berisi data.
 
-The optional demo inventory seeder is development-only and checks that the active environment is `local` and the selected database is `gowes`:
+Seeder inventaris demo bersifat khusus pengembangan dan memeriksa bahwa environment aktif adalah `local` serta database yang dipilih adalah `gowes`:
 
 ```powershell
 php artisan db:seed --class=BikeInventoryDemoSeeder
 ```
 
-Rental rates are global and stored in `rental_rates`: 4 hours (IDR 35,000), each additional hour (IDR 10,000), and 24 hours (IDR 60,000). Phase 3 calculates booking prices on the server from these rates and stores a price snapshot, so later rate changes do not alter existing bookings. Customers can select whole-hour rental durations from 4 to 24 hours. Payment is manual; no external payment gateway is integrated, and rental pickup, handover, and return operations are outside Phase 3.
+## Pemesanan dan harga
 
-Set the optional `GOWES_PAYMENT_INSTRUCTIONS` value in `.env` to show the approved manual payment instructions. If it is unset, the application explains that instructions are unavailable and prevents payment-proof submission.
+Customer dapat memilih durasi sewa per jam penuh dari 4 sampai 24 jam. Aplikasi menghitung harga di server menggunakan data `rental_rates` dan menyimpan snapshot harga pada setiap booking, sehingga perubahan tarif berikutnya tidak mengubah booking lama:
 
-Automated tests use the separate MySQL database `gowes_test`. The test configuration forces that database name so tests do not inherit the development database setting.
+- Empat jam pertama: Rp35.000.
+- Setiap jam tambahan: Rp10.000.
+- Tarif maksimal: Rp60.000 untuk durasi 7–24 jam.
 
-## About Laravel
+Booking berstatus menunggu pembayaran menahan unit selama 15 menit. Bukti pembayaran yang dikirim sebelum batas waktu tetap berada dalam antrean pemeriksaan Admin dan terus mencegah booking lain yang waktunya bertumpang tindih sampai ditinjau.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Pembayaran untuk pemesanan baru menggunakan QRIS statis secara manual; belum ada integrasi payment gateway. Gambar QRIS yang tersedia menampilkan merchant **Netnot Store**. Customer harus memasukkan nominal yang sama dengan total booking, mengunggah bukti pembayaran, lalu menunggu verifikasi Admin. Upload bukti tidak otomatis menandai pembayaran lunas atau mengonfirmasi booking. File publik `public/images/payment/qris-gowes.png` dikonfigurasi melalui `GOWES_QRIS_IMAGE`; konfigurasi juga mendukung file pada public storage disk. Booking lama dengan metode bank transfer tidak diubah; booking tersebut hanya dapat melanjutkan pembayaran jika instruksi resmi `GOWES_PAYMENT_INSTRUCTIONS` sebelumnya masih dikonfigurasi.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Setelah bukti berhasil disimpan, notifikasi Customer ditampilkan sebagai toast sementara. Notifikasi verifikasi untuk Admin disimpan melalui Laravel database notifications dalam transaksi yang sama dengan perubahan status pembayaran, lalu ditampilkan pada navigasi Admin setelah halaman dimuat atau di-refresh. Notifikasi tidak menggunakan WebSocket dan tidak memuat path atau tautan bukti privat. Migration `create_notifications_table` harus diterapkan pada environment sebelum fitur notifikasi Admin digunakan.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Serah-terima penyewaan, proses pengembalian, dan kebijakan refund berada di luar implementasi saat ini.
 
-## Learning Laravel
+## Pengujian
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Automated test menggunakan database MySQL terpisah bernama `gowes_test` dan akun `gowes_test_app`, diatur melalui `.env.testing` dan konfigurasi PHPUnit. Jangan arahkan test ke database development.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
-
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-## Laravel Sponsors
-
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```powershell
+php artisan test
+```

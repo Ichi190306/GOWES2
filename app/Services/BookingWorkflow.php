@@ -6,9 +6,11 @@ use App\Models\BikeUnit;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\User;
+use App\Notifications\PaymentProofSubmitted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -19,9 +21,10 @@ class BookingWorkflow
 
     public function submitProof(Booking $booking, User $customer, UploadedFile $proof): Booking
     {
-        if (blank(config('gowes.payment_instructions'))) {
+        $paymentMethod = Payment::query()->where('booking_id', $booking->id)->value('method');
+        if (! $this->isPaymentMethodReady($paymentMethod)) {
             throw ValidationException::withMessages([
-                'proof' => 'Payment instructions are not configured. Contact GOWES Admin before submitting proof.',
+                'proof' => 'Metode pembayaran untuk pemesanan ini belum tersedia. Hubungi Admin.',
             ]);
         }
 
@@ -37,6 +40,12 @@ class BookingWorkflow
                 $current = Booking::query()->lockForUpdate()->findOrFail($booking->id);
                 $payment = Payment::query()->where('booking_id', $current->id)->lockForUpdate()->firstOrFail();
 
+                if (! $this->isPaymentMethodReady($payment->method)) {
+                    throw ValidationException::withMessages([
+                        'proof' => 'Metode pembayaran untuk pemesanan ini belum tersedia. Hubungi Admin.',
+                    ]);
+                }
+
                 if ($current->customer_id !== $customer->id) {
                     abort(403);
                 }
@@ -47,7 +56,7 @@ class BookingWorkflow
                     || ! in_array($payment->status, [Payment::STATUS_UNPAID, Payment::STATUS_REJECTED], true)
                 ) {
                     throw ValidationException::withMessages([
-                        'proof' => 'This booking is no longer accepting payment proof.',
+                        'proof' => 'Pemesanan ini tidak lagi menerima bukti pembayaran.',
                     ]);
                 }
 
@@ -61,9 +70,18 @@ class BookingWorkflow
                     $from,
                     Payment::STATUS_SUBMITTED,
                     $customer->id,
-                    'Payment proof submitted.',
+                    'Bukti pembayaran dikirim.',
                     $path
                 );
+
+                $admins = User::query()->where('role', 'admin')->get();
+                if ($admins->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        'proof' => 'Belum ada Admin yang dapat menerima notifikasi pembayaran. Silakan hubungi GOWES.',
+                    ]);
+                }
+
+                Notification::send($admins, new PaymentProofSubmitted($current, $customer, $payment));
 
                 return $current->load(['payment', 'bikeUnit']);
             }, attempts: 3);
@@ -85,17 +103,19 @@ class BookingWorkflow
             $payment = Payment::query()->where('booking_id', $current->id)->lockForUpdate()->firstOrFail();
 
             if ($current->status !== Booking::STATUS_PENDING_PAYMENT) {
-                throw ValidationException::withMessages(['payment' => 'Only pending bookings can be reviewed.']);
+                throw ValidationException::withMessages(['payment' => 'Hanya pemesanan yang menunggu pembayaran yang dapat ditinjau.']);
             }
 
-            if ($current->payment_expires_at->lessThanOrEqualTo(now())) {
-                $this->expireLocked($current, $payment);
+            if (! $this->hasTimelySubmittedProof($current, $payment)) {
+                if ($current->payment_expires_at->lessThanOrEqualTo(now())) {
+                    $this->expireLocked($current, $payment);
 
-                return 'expired';
-            }
+                    return 'expired';
+                }
 
-            if ($payment->status !== Payment::STATUS_SUBMITTED || ! $payment->proof_path) {
-                throw ValidationException::withMessages(['payment' => 'A submitted payment proof is required.']);
+                throw ValidationException::withMessages([
+                    'payment' => 'Bukti pembayaran yang dikirim tepat waktu diperlukan.',
+                ]);
             }
 
             $payment->status = Payment::STATUS_VERIFIED;
@@ -131,17 +151,19 @@ class BookingWorkflow
             $payment = Payment::query()->where('booking_id', $current->id)->lockForUpdate()->firstOrFail();
 
             if ($current->status !== Booking::STATUS_PENDING_PAYMENT) {
-                throw ValidationException::withMessages(['payment' => 'Only pending bookings can be reviewed.']);
+                throw ValidationException::withMessages(['payment' => 'Hanya pemesanan yang menunggu pembayaran yang dapat ditinjau.']);
             }
 
-            if ($current->payment_expires_at->lessThanOrEqualTo(now())) {
-                $this->expireLocked($current, $payment);
+            if (! $this->hasTimelySubmittedProof($current, $payment)) {
+                if ($current->payment_expires_at->lessThanOrEqualTo(now())) {
+                    $this->expireLocked($current, $payment);
 
-                return 'expired';
-            }
+                    return 'expired';
+                }
 
-            if ($payment->status !== Payment::STATUS_SUBMITTED || ! $payment->proof_path) {
-                throw ValidationException::withMessages(['payment' => 'A submitted payment proof is required.']);
+                throw ValidationException::withMessages([
+                    'payment' => 'Bukti pembayaran yang dikirim tepat waktu diperlukan.',
+                ]);
             }
 
             $oldPath = $payment->proof_path;
@@ -156,7 +178,54 @@ class BookingWorkflow
                 $oldPath
             );
 
+            if ($current->payment_expires_at->lessThanOrEqualTo(now())) {
+                $current->status = Booking::STATUS_EXPIRED;
+                $current->save();
+                $this->bookings->recordBookingStatus(
+                    $current,
+                    Booking::STATUS_PENDING_PAYMENT,
+                    Booking::STATUS_EXPIRED,
+                    $admin->id,
+                    'Bukti ditolak setelah batas waktu pembayaran.'
+                );
+
+                return 'rejected_expired';
+            }
+
             return 'rejected';
+        }, attempts: 3);
+    }
+
+    public function fulfill(Booking $booking, User $admin, string $reason): string
+    {
+        return DB::transaction(function () use ($booking, $admin, $reason) {
+            $this->lockUnitFor($booking->id);
+            $current = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            $payment = Payment::query()->where('booking_id', $current->id)->lockForUpdate()->firstOrFail();
+
+            if ($current->status !== Booking::STATUS_CONFIRMED) {
+                throw ValidationException::withMessages([
+                    'booking' => 'Hanya pemesanan yang sudah dikonfirmasi yang dapat diselesaikan.',
+                ]);
+            }
+
+            if ($payment->status !== Payment::STATUS_VERIFIED) {
+                throw ValidationException::withMessages([
+                    'booking' => 'Pembayaran belum terverifikasi untuk pemesanan ini.',
+                ]);
+            }
+
+            $current->status = Booking::STATUS_FULFILLED;
+            $current->save();
+            $this->bookings->recordBookingStatus(
+                $current,
+                Booking::STATUS_CONFIRMED,
+                Booking::STATUS_FULFILLED,
+                $admin->id,
+                $reason
+            );
+
+            return 'fulfilled';
         }, attempts: 3);
     }
 
@@ -172,16 +241,26 @@ class BookingWorkflow
             }
 
             if ($current->status === Booking::STATUS_PENDING_PAYMENT
-                && $current->payment_expires_at->lessThanOrEqualTo(now())) {
+                && $current->payment_expires_at->lessThanOrEqualTo(now())
+                && ! $this->hasTimelySubmittedProof($current, $payment)) {
                 $this->expireLocked($current, $payment);
 
                 return 'expired';
             }
 
+            if (! $administrative && in_array($payment->status, [
+                Payment::STATUS_SUBMITTED,
+                Payment::STATUS_VERIFIED,
+            ], true)) {
+                throw ValidationException::withMessages([
+                    'booking' => 'Hubungi Admin untuk pembatalan setelah bukti pembayaran dikirim.',
+                ]);
+            }
+
             $allowed = $current->status === Booking::STATUS_PENDING_PAYMENT
                 || ($administrative && $current->status === Booking::STATUS_CONFIRMED);
             if (! $allowed) {
-                throw ValidationException::withMessages(['booking' => 'This booking cannot be cancelled.']);
+                throw ValidationException::withMessages(['booking' => 'Pemesanan ini tidak dapat dibatalkan.']);
             }
 
             if ($payment->status !== Payment::STATUS_VERIFIED && $payment->status !== Payment::STATUS_EXPIRED) {
@@ -193,7 +272,7 @@ class BookingWorkflow
                     $fromPayment,
                     Payment::STATUS_EXPIRED,
                     $actor->id,
-                    'Payment closed because the booking was cancelled.',
+                    'Pembayaran ditutup karena pemesanan dibatalkan.',
                     $payment->proof_path
                 );
             }
@@ -227,7 +306,9 @@ class BookingWorkflow
                 throw new RuntimeException('Booking has no associated payment record.');
             }
 
-            $this->expireLocked($booking, $payment);
+            if (! $this->expireLocked($booking, $payment)) {
+                return false;
+            }
 
             return true;
         }, attempts: 3);
@@ -238,6 +319,11 @@ class BookingWorkflow
         $query = Booking::query()
             ->where('status', Booking::STATUS_PENDING_PAYMENT)
             ->where('payment_expires_at', '<=', now())
+            ->whereDoesntHave('payment', fn ($payment) => $payment
+                ->where('status', Payment::STATUS_SUBMITTED)
+                ->whereNotNull('proof_path')
+                ->whereNotNull('submitted_at')
+                ->whereColumn('payments.submitted_at', '<=', 'bookings.payment_expires_at'))
             ->select('id')
             ->orderBy('id');
 
@@ -255,8 +341,12 @@ class BookingWorkflow
         return $expired;
     }
 
-    private function expireLocked(Booking $booking, Payment $payment): void
+    private function expireLocked(Booking $booking, Payment $payment): bool
     {
+        if ($this->hasTimelySubmittedProof($booking, $payment)) {
+            return false;
+        }
+
         $booking->status = Booking::STATUS_EXPIRED;
         $booking->save();
         $this->bookings->recordBookingStatus(
@@ -264,7 +354,7 @@ class BookingWorkflow
             Booking::STATUS_PENDING_PAYMENT,
             Booking::STATUS_EXPIRED,
             null,
-            'Payment hold expired.'
+            'Batas pembayaran berakhir.'
         );
 
         if ($payment->status !== Payment::STATUS_EXPIRED && $payment->status !== Payment::STATUS_VERIFIED) {
@@ -276,10 +366,29 @@ class BookingWorkflow
                 $from,
                 Payment::STATUS_EXPIRED,
                 null,
-                'Payment hold expired.',
+                'Batas pembayaran berakhir.',
                 $payment->proof_path
             );
         }
+
+        return true;
+    }
+
+    private function hasTimelySubmittedProof(Booking $booking, Payment $payment): bool
+    {
+        return $payment->status === Payment::STATUS_SUBMITTED
+            && $payment->proof_path !== null
+            && $payment->submitted_at !== null
+            && $payment->submitted_at->lessThanOrEqualTo($booking->payment_expires_at);
+    }
+
+    private function isPaymentMethodReady(?string $method): bool
+    {
+        if ($method === 'qris') {
+            return $this->bookings->hasQrisAsset();
+        }
+
+        return $method === 'bank_transfer' && filled(config('gowes.payment_instructions'));
     }
 
     private function lockUnitFor(int $bookingId): void

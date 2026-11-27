@@ -1,10 +1,10 @@
 @extends('layouts.gowes')
 
-@section('title', 'Add Bike Model - GOWES Admin')
+@section('title', 'Tambah Model Sepeda - GOWES Admin')
 
 @section('content')
 <div class="wide-card">
-    <div class="page-heading"><div><h1>Add bike model</h1><p class="subtitle">Add a catalog model, then register its physical units.</p></div></div>
+    <div class="page-heading"><div><h1>Tambah model sepeda</h1><p class="subtitle">Tambahkan model katalog, lalu daftarkan unit fisiknya.</p></div></div>
     @include('admin.bike-models._form')
 </div>
 @endsection

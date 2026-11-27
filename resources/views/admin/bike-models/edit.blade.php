@@ -1,10 +1,10 @@
 @extends('layouts.gowes')
 
-@section('title', 'Edit Bike Model - GOWES Admin')
+@section('title', 'Ubah Model Sepeda - GOWES Admin')
 
 @section('content')
 <div class="wide-card">
-    <div class="page-heading"><div><h1>Edit bike model</h1><p class="subtitle">Update its catalog details and visibility.</p></div></div>
+    <div class="page-heading"><div><h1>Ubah model sepeda</h1><p class="subtitle">Perbarui detail katalog dan status tampilnya.</p></div></div>
     @include('admin.bike-models._form', ['bikeModel' => $bikeModel])
 </div>
 @endsection

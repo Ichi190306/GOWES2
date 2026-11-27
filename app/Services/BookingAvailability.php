@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BikeModel;
 use App\Models\BikeUnit;
 use App\Models\Booking;
+use App\Models\Payment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +34,7 @@ class BookingAvailability
         }
 
         throw ValidationException::withMessages([
-            'availability' => 'This bike is no longer available for the selected time. Please choose another time.',
+            'availability' => 'Sepeda ini tidak lagi tersedia pada waktu yang dipilih. Silakan pilih waktu lain.',
         ])->redirectTo(route('bookings.create', $bikeModel->slug));
     }
 
@@ -60,7 +61,14 @@ class BookingAvailability
                 $active->where('status', Booking::STATUS_CONFIRMED)
                     ->orWhere(function (Builder $pending) {
                         $pending->where('status', Booking::STATUS_PENDING_PAYMENT)
-                            ->where('payment_expires_at', '>', now());
+                            ->where(function (Builder $hold) {
+                                $hold->where('payment_expires_at', '>', now())
+                                    ->orWhereHas('payment', fn (Builder $payment) => $payment
+                                        ->where('status', Payment::STATUS_SUBMITTED)
+                                        ->whereNotNull('proof_path')
+                                        ->whereNotNull('submitted_at')
+                                        ->whereColumn('payments.submitted_at', '<=', 'bookings.payment_expires_at'));
+                            });
                     });
             })
             ->where('pickup_at', '<', $end)

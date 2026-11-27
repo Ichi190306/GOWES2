@@ -19,7 +19,7 @@ use Illuminate\View\View;
 
 class BookingController extends Controller
 {
-    public function create(string $bikeModel): View
+    public function create(string $bikeModel, BookingService $bookings): View
     {
         $bikeModel = BikeModel::query()
             ->activeCatalog()
@@ -31,6 +31,7 @@ class BookingController extends Controller
             'bikeModel' => $bikeModel,
             'submissionToken' => (string) Str::uuid(),
             'minimumPickup' => now(config('gowes.booking_timezone'))->addMinutes(1)->format('Y-m-d\TH:i'),
+            'qrisAvailable' => $bookings->hasQrisAsset(),
         ]);
     }
 
@@ -54,6 +55,7 @@ class BookingController extends Controller
             'pickupInput' => $validated['pickup_at'],
             'durationHours' => (int) $validated['duration_hours'],
             'submissionToken' => $validated['submission_token'],
+            'qrisAvailable' => $bookings->hasQrisAsset(),
         ]);
     }
 
@@ -69,7 +71,7 @@ class BookingController extends Controller
         );
 
         return redirect()->route('bookings.show', $booking)
-            ->with('success', 'Booking berhasil dibuat. Selesaikan pembayaran sebelum batas waktu.');
+            ->with('success', 'Pemesanan berhasil dibuat. Selesaikan pembayaran sebelum batas waktu.');
     }
 
     public function index(Request $request, BookingWorkflow $workflow): View
@@ -84,16 +86,27 @@ class BookingController extends Controller
         return view('bookings.index', compact('bookings'));
     }
 
-    public function show(Booking $booking, BookingWorkflow $workflow): View
+    public function show(Booking $booking, BookingWorkflow $workflow, BookingService $bookings): View
     {
         $this->authorize('view', $booking);
         $workflow->expireBooking($booking->id);
         $booking->refresh();
         $booking->load(['payment.statusHistories.actor', 'statusHistories.actor']);
+        $canShowPaymentDetails = $booking->status === Booking::STATUS_PENDING_PAYMENT
+            && in_array($booking->payment->status, [Payment::STATUS_UNPAID, Payment::STATUS_REJECTED], true);
+        $qrisImageUrl = $canShowPaymentDetails && $booking->payment->method === 'qris'
+            ? $bookings->qrisImageUrl()
+            : null;
+        $paymentInstructions = $canShowPaymentDetails && $booking->payment->method === 'bank_transfer'
+            ? config('gowes.payment_instructions')
+            : null;
 
         return view('bookings.show', [
             'booking' => $booking,
-            'paymentInstructions' => config('gowes.payment_instructions'),
+            'qrisImageUrl' => $qrisImageUrl,
+            'paymentInstructions' => $paymentInstructions,
+            'paymentReady' => $qrisImageUrl !== null || filled($paymentInstructions),
+            'serverNowEpoch' => now()->utc()->timestamp,
         ]);
     }
 
@@ -108,8 +121,8 @@ class BookingController extends Controller
 
         return redirect()->route('bookings.show', $booking)
             ->with($result === 'expired' ? 'warning' : 'success', $result === 'expired'
-                ? 'Batas pembayaran telah lewat; booking ditandai expired.'
-                : 'Booking dibatalkan.');
+                ? 'Batas pembayaran telah lewat; pemesanan kedaluwarsa.'
+                : 'Pemesanan dibatalkan.');
     }
 
     public function submitProof(
@@ -121,7 +134,11 @@ class BookingController extends Controller
         $workflow->submitProof($booking, $request->user(), $request->file('proof'));
 
         return redirect()->route('bookings.show', $booking)
-            ->with('success', 'Bukti pembayaran berhasil dikirim dan menunggu verifikasi Admin.');
+            ->with('gowes_toast', [
+                'type' => 'success',
+                'title' => 'Bukti pembayaran berhasil dikirim!',
+                'message' => 'Terima kasih, Goweser! Bukti pembayaranmu sudah kami terima. Sekarang tinggal menunggu konfirmasi Admin. Tak sabar mengayuh, membakar lemak, dan menciptakan kenangan baru! 🚴',
+            ]);
     }
 
     public function downloadProof(Payment $payment)

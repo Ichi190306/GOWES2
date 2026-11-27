@@ -47,7 +47,7 @@ class BikeCategoryController extends Controller
 
         BikeCategory::create($data);
 
-        return redirect()->route('admin.categories.index')->with('success', 'Bike category created.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori sepeda berhasil dibuat.');
     }
 
     public function edit(BikeCategory $category): View
@@ -61,7 +61,7 @@ class BikeCategoryController extends Controller
 
         if ($data['status'] === 'inactive' && $category->bikeModels()->where('status', 'active')->exists()) {
             throw ValidationException::withMessages([
-                'status' => 'Deactivate or move active bike models before deactivating this category.',
+                'status' => 'Nonaktifkan atau pindahkan model sepeda aktif sebelum menonaktifkan kategori ini.',
             ]);
         }
 
@@ -71,6 +71,6 @@ class BikeCategoryController extends Controller
 
         $category->update($data);
 
-        return redirect()->route('admin.categories.index')->with('success', 'Bike category updated.');
+        return redirect()->route('admin.categories.index')->with('success', 'Kategori sepeda berhasil diperbarui.');
     }
 }

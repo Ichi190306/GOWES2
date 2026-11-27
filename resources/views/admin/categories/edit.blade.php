@@ -1,10 +1,10 @@
 @extends('layouts.gowes')
 
-@section('title', 'Edit Category - GOWES Admin')
+@section('title', 'Ubah Kategori - GOWES Admin')
 
 @section('content')
 <div class="wide-card">
-    <div class="page-heading"><div><h1>Edit category</h1><p class="subtitle">Update details or change its visibility.</p></div></div>
+    <div class="page-heading"><div><h1>Ubah kategori</h1><p class="subtitle">Perbarui detail atau status tampil kategori.</p></div></div>
     @include('admin.categories._form', ['category' => $category])
 </div>
 @endsection

@@ -75,7 +75,7 @@ class BookingController extends Controller
 
         return redirect()->route('admin.bookings.show', $booking)
             ->with($result === 'expired' ? 'warning' : 'success', $result === 'expired'
-                ? 'Batas hold telah lewat; booking ditandai expired.'
+                ? 'Batas pembayaran terlewati; pemesanan telah kedaluwarsa.'
                 : 'Pembayaran diverifikasi dan booking dikonfirmasi.');
     }
 
@@ -87,9 +87,11 @@ class BookingController extends Controller
         $result = $workflow->reject($booking, $request->user(), $request->validated('reason'));
 
         return redirect()->route('admin.bookings.show', $booking)
-            ->with($result === 'expired' ? 'warning' : 'success', $result === 'expired'
-                ? 'Batas hold telah lewat; booking ditandai expired.'
-                : 'Pembayaran ditolak. Customer dapat mengirim ulang selama hold masih aktif.');
+            ->with($result === 'expired' ? 'warning' : 'success', match ($result) {
+                'expired' => 'Batas pembayaran terlewati; pemesanan telah kedaluwarsa.',
+                'rejected_expired' => 'Bukti ditolak dan pemesanan kedaluwarsa karena batas pembayaran telah lewat.',
+                default => 'Pembayaran ditolak. Customer dapat mengirim ulang sebelum batas pembayaran.',
+            });
     }
 
     public function cancel(
@@ -107,8 +109,26 @@ class BookingController extends Controller
 
         return redirect()->route('admin.bookings.show', $booking)
             ->with($result === 'expired' ? 'warning' : 'success', $result === 'expired'
-                ? 'Batas hold telah lewat; booking ditandai expired.'
-                : 'Booking dibatalkan secara administratif.');
+                ? 'Batas pembayaran terlewati; pemesanan telah kedaluwarsa.'
+                : 'Pemesanan dibatalkan oleh Admin.');
+    }
+
+    public function fulfill(
+        Booking $booking,
+        BookingWorkflow $workflow,
+        \Illuminate\Http\Request $request
+    ): RedirectResponse {
+        $this->authorize('fulfill', $booking);
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $result = $workflow->fulfill($booking, $request->user(), $validated['reason']);
+
+        return redirect()->route('admin.bookings.show', $booking)
+            ->with('success', $result === 'fulfilled'
+                ? 'Pemesanan berhasil ditandai sebagai selesai.'
+                : 'Terjadi kesalahan saat menyelesaikan pemesanan.');
     }
 
     public function downloadProof(Payment $payment)

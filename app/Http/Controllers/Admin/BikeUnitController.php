@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\UpdateBikeUnitRequest;
 use App\Models\BikeModel;
 use App\Models\BikeUnit;
 use App\Models\Booking;
+use App\Models\Payment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class BikeUnitController extends Controller
     {
         BikeUnit::create($request->validated());
 
-        return redirect()->route('admin.bike-units.index')->with('success', 'Bike unit created.');
+        return redirect()->route('admin.bike-units.index')->with('success', 'Unit sepeda berhasil ditambahkan.');
     }
 
     public function edit(BikeUnit $bikeUnit): View
@@ -78,19 +79,26 @@ class BikeUnitController extends Controller
                     $query->where('status', Booking::STATUS_CONFIRMED)
                         ->orWhere(function ($pending) {
                             $pending->where('status', Booking::STATUS_PENDING_PAYMENT)
-                                ->where('payment_expires_at', '>', now());
+                                ->where(function ($hold) {
+                                    $hold->where('payment_expires_at', '>', now())
+                                        ->orWhereHas('payment', fn ($payment) => $payment
+                                            ->where('status', Payment::STATUS_SUBMITTED)
+                                            ->whereNotNull('proof_path')
+                                            ->whereNotNull('submitted_at')
+                                            ->whereColumn('payments.submitted_at', '<=', 'bookings.payment_expires_at'));
+                                });
                         });
                 })
                 ->lockForUpdate()
                 ->exists()) {
                 throw ValidationException::withMessages([
-                    'status' => 'This unit has an active or upcoming booking and cannot be made unavailable or reassigned.',
+                    'status' => 'Unit ini memiliki pemesanan aktif atau mendatang sehingga tidak dapat dinonaktifkan atau dialihkan.',
                 ]);
             }
 
             $unit->update($data);
         }, attempts: 3);
 
-        return redirect()->route('admin.bike-units.index')->with('success', 'Bike unit updated.');
+        return redirect()->route('admin.bike-units.index')->with('success', 'Unit sepeda berhasil diperbarui.');
     }
 }

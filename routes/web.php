@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\BikeCategoryController;
 use App\Http\Controllers\Admin\BikeModelController;
 use App\Http\Controllers\Admin\BikeUnitController;
 use App\Http\Controllers\Admin\BookingController as AdminBookingController;
+use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BikeCatalogController;
@@ -11,7 +12,7 @@ use App\Http\Controllers\Customer\BookingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('home');
 });
 
 Route::get('/bikes', [BikeCatalogController::class, 'index'])->name('bikes.index');
@@ -57,7 +58,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ->except(['show', 'destroy'])
         ->parameters(['bike-units' => 'bikeUnit']);
     Route::get('/bookings', [AdminBookingController::class, 'index'])->name('bookings.index');
+    Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
     Route::get('/bookings/{booking}', [AdminBookingController::class, 'show'])->name('bookings.show');
+    Route::post('/bookings/{booking}/fulfill', [AdminBookingController::class, 'fulfill'])
+        ->name('bookings.fulfill');
     Route::post('/bookings/{booking}/verify-payment', [AdminBookingController::class, 'verify'])
         ->name('bookings.verify-payment');
     Route::post('/bookings/{booking}/reject-payment', [AdminBookingController::class, 'reject'])

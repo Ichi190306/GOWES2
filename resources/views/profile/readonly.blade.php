@@ -16,7 +16,7 @@
     </div>
     <div class="profile-row">
         <strong>Role</strong>
-        <span>{{ auth()->user()->role }}</span>
+        <span>{{ auth()->user()->isAdmin() ? 'Administrator' : 'Customer' }}</span>
     </div>
 </div>
 @endsection

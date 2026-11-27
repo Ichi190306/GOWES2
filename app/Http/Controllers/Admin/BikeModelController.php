@@ -78,7 +78,7 @@ class BikeModelController extends Controller
             }
         }
 
-        return redirect()->route('admin.bike-models.index')->with('success', 'Bike model created.');
+        return redirect()->route('admin.bike-models.index')->with('success', 'Model sepeda berhasil dibuat.');
     }
 
     public function edit(BikeModel $bikeModel): View
@@ -131,7 +131,7 @@ class BikeModelController extends Controller
             $this->deleteStoredImage($oldImagePath);
         }
 
-        return redirect()->route('admin.bike-models.index')->with('success', 'Bike model updated.');
+        return redirect()->route('admin.bike-models.index')->with('success', 'Model sepeda berhasil diperbarui.');
     }
 
     private function deleteStoredImage(string $path): void

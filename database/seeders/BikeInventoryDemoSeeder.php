@@ -18,15 +18,15 @@ class BikeInventoryDemoSeeder extends Seeder
             || config('database.default') !== 'mysql'
             || config('database.connections.mysql.database') !== 'gowes'
         ) {
-            throw new RuntimeException('Demo inventory seeding is allowed only for the local gowes database.');
+            throw new RuntimeException('Seeder inventaris demo hanya diizinkan untuk database gowes lokal.');
         }
 
         $categories = [
-            'mountain-trail' => ['Mountain & Trail', 'Built for climbs, descents, and technical off-road routes.'],
-            'road-performance' => ['Road & Performance', 'Lightweight bikes for paved roads and longer rides.'],
-            'gravel-adventure' => ['Gravel & Adventure', 'Versatile bikes for mixed surfaces and exploration.'],
-            'urban-hybrid' => ['Urban & Hybrid', 'Practical choices for city rides and everyday routes.'],
-            'bmx-freestyle' => ['BMX & Freestyle', 'Compact bikes for park sessions and freestyle riding.'],
+            'mountain-trail' => ['Mountain & Trail', 'Dirancang untuk tanjakan, turunan, dan jalur off-road teknis.'],
+            'road-performance' => ['Road & Performance', 'Sepeda ringan untuk jalan beraspal dan perjalanan jarak jauh.'],
+            'gravel-adventure' => ['Gravel & Adventure', 'Serbaguna untuk berbagai permukaan jalan dan perjalanan eksplorasi.'],
+            'urban-hybrid' => ['Urban & Hybrid', 'Pilihan praktis untuk bersepeda di kota dan perjalanan harian.'],
+            'bmx-freestyle' => ['BMX & Freestyle', 'Sepeda ringkas untuk berlatih di taman dan bersepeda freestyle.'],
         ];
 
         foreach ($categories as $slug => [$name, $description]) {
@@ -37,18 +37,18 @@ class BikeInventoryDemoSeeder extends Seeder
         }
 
         $models = [
-            ['mountain-trail', 'Polygon', 'Xtrada 6', 'Trail-ready hardtail for climbs and rough paths.', 'MTB'],
-            ['mountain-trail', 'Polygon', 'Siskiu D7', 'Full-suspension mountain bike for demanding trails.', 'MTB'],
-            ['mountain-trail', 'Trek', 'Marlin 7', 'Versatile hardtail for singletrack and everyday use.', 'MTB'],
-            ['road-performance', 'Polygon', 'Strattos S5', 'Responsive road bike for fast paved rides.', 'RDP'],
-            ['road-performance', 'Trek', 'Domane AL 2', 'Comfort-focused road bike for longer distances.', 'RDP'],
-            ['gravel-adventure', 'Polygon', 'Bend R2', 'Adventure bike for gravel roads and mixed terrain.', 'GRV'],
-            ['gravel-adventure', 'Cannondale', 'Topstone 4', 'Gravel bike built for varied surfaces and day trips.', 'GRV'],
-            ['urban-hybrid', 'Trek', 'FX 2 Disc', 'Flat-bar hybrid for fitness rides and city travel.', 'URB'],
-            ['urban-hybrid', 'Giant', 'Escape 3', 'Everyday hybrid with an upright, approachable ride.', 'URB'],
-            ['urban-hybrid', 'Tern', 'Link D8', 'Folding bike designed for compact urban storage.', 'URB'],
-            ['bmx-freestyle', 'Sunday', 'Primer', 'Entry-level BMX for park riding and freestyle basics.', 'BMX'],
-            ['bmx-freestyle', 'Polygon', 'Trid ZZ', 'Compact freestyle BMX for park and street sessions.', 'BMX'],
+            ['mountain-trail', 'Polygon', 'Xtrada 6', 'Sepeda hardtail siap untuk tanjakan dan jalur berbatu.', 'MTB'],
+            ['mountain-trail', 'Polygon', 'Siskiu D7', 'Sepeda gunung full-suspension untuk jalur menantang.', 'MTB'],
+            ['mountain-trail', 'Trek', 'Marlin 7', 'Sepeda hardtail serbaguna untuk singletrack dan penggunaan harian.', 'MTB'],
+            ['road-performance', 'Polygon', 'Strattos S5', 'Sepeda jalan raya responsif untuk perjalanan cepat di jalan beraspal.', 'RDP'],
+            ['road-performance', 'Trek', 'Domane AL 2', 'Sepeda jalan raya yang mengutamakan kenyamanan untuk jarak jauh.', 'RDP'],
+            ['gravel-adventure', 'Polygon', 'Bend R2', 'Sepeda petualangan untuk jalan gravel dan berbagai medan.', 'GRV'],
+            ['gravel-adventure', 'Cannondale', 'Topstone 4', 'Sepeda gravel untuk berbagai permukaan dan perjalanan sehari.', 'GRV'],
+            ['urban-hybrid', 'Trek', 'FX 2 Disc', 'Sepeda hybrid setang datar untuk kebugaran dan perjalanan kota.', 'URB'],
+            ['urban-hybrid', 'Giant', 'Escape 3', 'Sepeda hybrid harian dengan posisi berkendara tegak dan nyaman.', 'URB'],
+            ['urban-hybrid', 'Tern', 'Link D8', 'Sepeda lipat yang dirancang agar ringkas disimpan di area perkotaan.', 'URB'],
+            ['bmx-freestyle', 'Sunday', 'Primer', 'BMX tingkat pemula untuk berlatih di taman dan mempelajari freestyle.', 'BMX'],
+            ['bmx-freestyle', 'Polygon', 'Trid ZZ', 'BMX freestyle ringkas untuk sesi di taman dan jalanan.', 'BMX'],
         ];
 
         foreach ($models as [$categorySlug, $brand, $name, $description, $prefix]) {

@@ -20,4 +20,10 @@ class BookingPolicy
             && $booking->status === Booking::STATUS_PENDING_PAYMENT
         );
     }
+
+    public function fulfill(User $user, Booking $booking): bool
+    {
+        return $user->isAdmin()
+            && $booking->status === Booking::STATUS_CONFIRMED;
+    }
 }

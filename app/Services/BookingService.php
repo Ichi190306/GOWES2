@@ -11,6 +11,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -37,6 +38,12 @@ class BookingService
             return $this->assertSubmissionOwner($existing, $customer);
         }
 
+        if (! $this->hasQrisAsset()) {
+            throw ValidationException::withMessages([
+                'confirm' => 'Pemesanan baru belum dapat dibuat karena QRIS resmi GOWES belum tersedia.',
+            ])->redirectTo(route('bookings.create', $bikeModelSlug));
+        }
+
         $pickupLocal = CarbonImmutable::createFromFormat(
             '!Y-m-d\TH:i',
             $pickupInput,
@@ -44,7 +51,7 @@ class BookingService
         );
         if (! $pickupLocal || $pickupLocal->lessThanOrEqualTo(now(config('gowes.booking_timezone')))) {
             throw ValidationException::withMessages([
-                'pickup_at' => 'Pickup time must be in the future.',
+                'pickup_at' => 'Waktu pengambilan harus berada di masa depan.',
             ])->redirectTo(route('bookings.create', $bikeModelSlug));
         }
 
@@ -67,13 +74,14 @@ class BookingService
 
                 if (! $bikeModel) {
                     throw ValidationException::withMessages([
-                        'bike_model' => 'This bike model is not currently available for booking.',
+                        'bike_model' => 'Model sepeda ini sedang tidak tersedia untuk dipesan.',
                     ])->redirectTo(route('bookings.create', $bikeModelSlug));
                 }
 
                 $quote = $this->pricing->quote($durationHours, lockRates: true);
                 $unit = $this->availability->lockAvailableUnit($bikeModel, $pickupAt, $dueAt);
-                $paymentExpiresAt = now()->addMinutes((int) config('gowes.booking_hold_minutes'));
+                $createdAt = now('UTC');
+                $paymentExpiresAt = $createdAt->copy()->addMinutes((int) config('gowes.booking_hold_minutes'));
 
                 $booking = new Booking;
                 $booking->public_reference = (string) Str::ulid();
@@ -88,18 +96,19 @@ class BookingService
                 $booking->duration_hours = $quote['duration_hours'];
                 $booking->rate_snapshot = $quote['snapshot'];
                 $booking->total_amount = number_format($quote['total_amount'], 2, '.', '');
+                $booking->created_at = $createdAt;
                 $booking->payment_expires_at = $paymentExpiresAt;
                 $booking->status = Booking::STATUS_PENDING_PAYMENT;
                 $booking->save();
 
                 $payment = new Payment;
                 $payment->booking_id = $booking->id;
-                $payment->method = 'bank_transfer';
+                $payment->method = 'qris';
                 $payment->status = Payment::STATUS_UNPAID;
                 $payment->save();
 
                 $this->recordBookingStatus($booking, null, Booking::STATUS_PENDING_PAYMENT, $customer->id);
-                $this->recordPaymentStatus($payment, null, Payment::STATUS_UNPAID, null, 'Payment record created.');
+                $this->recordPaymentStatus($payment, null, Payment::STATUS_UNPAID, null, 'Data pembayaran dibuat.');
 
                 return $booking->load(['payment', 'bikeUnit']);
             }, attempts: 3);
@@ -126,14 +135,14 @@ class BookingService
         );
         if (! $pickupLocal || $pickupLocal->lessThanOrEqualTo(now(config('gowes.booking_timezone')))) {
             throw ValidationException::withMessages([
-                'pickup_at' => 'Pickup time must be in the future.',
+                'pickup_at' => 'Waktu pengambilan harus berada di masa depan.',
             ])->redirectTo(route('bookings.create', $bikeModelSlug));
         }
 
         $bikeModel = BikeModel::query()->activeCatalog()->where('slug', $bikeModelSlug)->first();
         if (! $bikeModel) {
             throw ValidationException::withMessages([
-                'bike_model' => 'This bike model is not currently available for booking.',
+                'bike_model' => 'Model sepeda ini sedang tidak tersedia untuk dipesan.',
             ])->redirectTo(route('bookings.create', $bikeModelSlug));
         }
 
@@ -146,6 +155,38 @@ class BookingService
             'pickup_at' => $pickupLocal,
             'due_at' => $pickupLocal->addHours($durationHours),
         ];
+    }
+
+    public function hasQrisAsset(): bool
+    {
+        return $this->qrisImageUrl() !== null;
+    }
+
+    public function qrisImageUrl(): ?string
+    {
+        $path = config('gowes.qris_image_path');
+
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        $publicRoot = realpath(public_path());
+        $publicFile = realpath(public_path($path));
+        if (
+            $publicRoot !== false
+            && $publicFile !== false
+            && is_file($publicFile)
+            && str_starts_with($publicFile, rtrim($publicRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)
+        ) {
+            return '/'.str_replace(DIRECTORY_SEPARATOR, '/', ltrim($path, '/\\'));
+        }
+
+        $publicDisk = Storage::disk('public');
+        if ($publicDisk->exists($path)) {
+            return '/storage/'.ltrim(str_replace(DIRECTORY_SEPARATOR, '/', $path), '/');
+        }
+
+        return null;
     }
 
     public function recordBookingStatus(
@@ -186,7 +227,7 @@ class BookingService
     {
         if ($booking->customer_id !== $customer->id) {
             throw ValidationException::withMessages([
-                'submission_token' => 'This booking submission token is not valid for this account.',
+                'submission_token' => 'Token pemesanan ini tidak valid untuk akun tersebut.',
             ]);
         }
 
