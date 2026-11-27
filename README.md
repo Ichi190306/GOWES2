@@ -7,6 +7,30 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## GOWES local setup
+
+GOWES uses Laravel 12, Blade, and MySQL. Create the `gowes` database locally, configure `.env`, then run:
+
+```powershell
+php artisan migrate
+php artisan storage:link
+php artisan serve
+```
+
+Use a dedicated local MySQL account for the application; keep its password in `.env`. PHPUnit uses the separate `gowes_test_app` account and the ignored `.env.testing` file, scoped to `gowes_test`.
+
+The optional demo inventory seeder is development-only and checks that the active environment is `local` and the selected database is `gowes`:
+
+```powershell
+php artisan db:seed --class=BikeInventoryDemoSeeder
+```
+
+Rental rates are global and stored in `rental_rates`: 4 hours (IDR 35,000), each additional hour (IDR 10,000), and 24 hours (IDR 60,000). Phase 3 calculates booking prices on the server from these rates and stores a price snapshot, so later rate changes do not alter existing bookings. Customers can select whole-hour rental durations from 4 to 24 hours. Payment is manual; no external payment gateway is integrated, and rental pickup, handover, and return operations are outside Phase 3.
+
+Set the optional `GOWES_PAYMENT_INSTRUCTIONS` value in `.env` to show the approved manual payment instructions. If it is unset, the application explains that instructions are unavailable and prevents payment-proof submission.
+
+Automated tests use the separate MySQL database `gowes_test`. The test configuration forces that database name so tests do not inherit the development database setting.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
