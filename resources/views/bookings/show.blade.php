@@ -551,7 +551,7 @@
             {{ session('warning') }}
         </div>
     @endif
-    @if ($errors->any())
+    @if (isset($errors) && $errors->any())
         <ul class="errors" style="margin-bottom: 20px;">
             @foreach ($errors->all() as $error)
                 <li class="error" style="border-radius: 12px;">{{ $error }}</li>
