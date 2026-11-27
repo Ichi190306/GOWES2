@@ -803,7 +803,7 @@
 
         <div class="jt-bike-grid">
             @forelse ($featuredBikes as $bike)
-                <a href="{{ route('bikes.show', $bike) }}" class="jt-bike-card">
+                <a href="{{ route('bikes.show', $bike->slug) }}" class="jt-bike-card">
                     <div class="jt-bike-photo-wrap">
                         @if ($bike->image_path)
                             <img src="{{ asset('storage/'.$bike->image_path) }}" alt="{{ $bike->brand }} {{ $bike->name }}">

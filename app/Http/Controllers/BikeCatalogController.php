@@ -49,7 +49,12 @@ class BikeCatalogController extends Controller
             ->activeCatalog()
             ->with('category')
             ->withCount(['units as operational_units_count' => fn ($query) => $query->operational()])
-            ->where('slug', $bikeModel)
+            ->where(function ($query) use ($bikeModel) {
+                $query->where('slug', $bikeModel);
+                if (is_numeric($bikeModel)) {
+                    $query->orWhere('id', (int) $bikeModel);
+                }
+            })
             ->firstOrFail();
         $rentalRates = RentalRate::orderBy('id')->get();
 

@@ -31,6 +31,11 @@ class BikeModel extends Model
         return $this->hasMany(BikeUnit::class, 'bike_model_id');
     }
 
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
     public function scopeActiveCatalog($query)
     {
         return $query->where('status', 'active')
