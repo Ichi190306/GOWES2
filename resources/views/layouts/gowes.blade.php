@@ -78,23 +78,24 @@
         .main { min-width:0; padding:28px 32px; }
         .topbar { display:flex; justify-content:space-between; align-items:center; }
 
-        /* ── GUEST HEADER ── */
+        /* ── GUEST HEADER (Joytree / Modern Lifestyle) ── */
         .guest-header {
             display:flex; align-items:center; justify-content:space-between;
-            padding:0 5vw; height:66px; background:var(--ink); color:#fff;
+            padding:0 5vw; height:70px; background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:var(--ink);
             position:sticky; top:0; z-index:100;
-            border-bottom:1px solid rgba(255,255,255,.06);
+            border-bottom:1px solid rgba(0,0,0,.06);
+            box-shadow:0 1px 10px rgba(0,0,0,.02);
         }
-        .guest-nav { display:flex; align-items:center; gap:20px; }
-        .guest-nav a { color:rgba(255,255,255,.75); font-size:14px; font-weight:500; transition:color var(--t); }
-        .guest-nav a:hover { color:#fff; }
+        .guest-nav { display:flex; align-items:center; gap:22px; }
+        .guest-nav a { color:#475569; font-size:14px; font-weight:600; transition:color var(--t); }
+        .guest-nav a:hover { color:#0f172a; }
         .guest-nav .join {
-            background:var(--lime); color:var(--ink);
-            padding:8px 16px; border-radius:var(--r-sm); font-weight:700; font-size:14px;
-            transition:background var(--t), transform var(--t);
+            background:#0f172a; color:#fff;
+            padding:9px 20px; border-radius:999px; font-weight:700; font-size:14px;
+            transition:background var(--t), transform var(--t), box-shadow var(--t);
         }
-        .guest-nav .join:hover { background:var(--lime-h); transform:translateY(-1px); }
-        .guest-main { background:var(--bg); min-height:calc(100vh - 66px); }
+        .guest-nav .join:hover { background:#1e293b; color:#fff; transform:translateY(-1px); box-shadow:0 4px 12px rgba(15,23,42,.15); }
+        .guest-main { background:#fbfbfc; min-height:calc(100vh - 70px); }
 
         /* ── CARDS ── */
         .card {
@@ -218,8 +219,9 @@
         .bike-card:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(0,0,0,.1); border-color:#d1d5db; }
         .bike-photo {
             display:flex; align-items:center; justify-content:center; min-height:180px;
-            background:linear-gradient(145deg,var(--ink),#2a2a2a); color:rgba(255,255,255,.4);
+            background:#f8fafc; color:#64748b;
             font-size:11px; font-weight:800; letter-spacing:.1em; text-align:center; padding:20px;
+            border-bottom:1px solid #f1f5f9;
         }
         .bike-card-body { padding:16px; }
         .bike-card-body h2 { font-size:18px; margin:8px 0 4px; }
@@ -412,7 +414,7 @@
         </div>
     @else
         <header class="guest-header">
-            <a class="brand" href="{{ route('bikes.index') }}" style="color:#fff;text-decoration:none">GOWES<span>.</span></a>
+            <a class="brand" href="{{ url('/') }}" style="color:#0f172a;text-decoration:none">GOWES<span>.</span></a>
             <nav class="guest-nav">
                 <a href="{{ route('bikes.index') }}">Jelajahi Sepeda</a>
                 <a href="{{ route('login') }}">Masuk</a>

@@ -74,8 +74,13 @@
                         @else
                             <div class="bike-photo" role="img" aria-label="Foto belum tersedia untuk {{ $bikeModel->brand }} {{ $bikeModel->name }}" style="height: 180px;">
                                 <div>
-                                    <div style="font-size: 24px; margin-bottom: 6px;">🚲</div>
-                                    <span style="opacity: 0.7;">{{ strtoupper($bikeModel->category->name) }}</span>
+                                    <svg width="48" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto 6px; display: block; opacity: 0.75;">
+                                        <circle cx="5.5" cy="17.5" r="3.5"/>
+                                        <circle cx="18.5" cy="17.5" r="3.5"/>
+                                        <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5L9 9l4-3 3 5 4-1"/>
+                                        <path d="M5.5 17.5 9 9"/>
+                                    </svg>
+                                    <span style="opacity: 0.85; font-size: 11px; font-weight: 700;">{{ strtoupper($bikeModel->category->name) }}</span>
                                 </div>
                             </div>
                         @endif
