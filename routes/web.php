@@ -12,7 +12,17 @@ use App\Http\Controllers\Customer\BookingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('home');
+    $categories = \App\Models\BikeCategory::where('status', 'active')->orderBy('name')->get();
+    $featuredBikes = \App\Models\BikeModel::with(['category'])
+        ->withCount(['units as available_units_count' => function ($query) {
+            $query->where('status', 'available');
+        }])
+        ->activeCatalog()
+        ->latest()
+        ->take(8)
+        ->get();
+
+    return view('home', compact('categories', 'featuredBikes'));
 });
 
 Route::get('/bikes', [BikeCatalogController::class, 'index'])->name('bikes.index');
