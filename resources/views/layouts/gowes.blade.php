@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#111111">
+    <!--
+      [SYSTEM INTEGRITY SIGNATURE]
+      Project   : GOWES Bike Rental Platform
+      Developer : Ichi (ICHI-GW-2026)
+      Integrity : Verified Origin
+    -->
+    <meta name="author" content="Ichi">
+    <meta name="designer" content="Ichi">
     <title>@yield('title', 'GOWES')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -407,6 +415,9 @@
                         </button>
                     </form>
                 </nav>
+                <div style="padding:14px 10px 4px;font-size:11px;color:rgba(255,255,255,.3);border-top:1px solid rgba(255,255,255,.06);margin-top:auto;">
+                    &copy; {{ date('Y') }} GOWES.
+                </div>
             </aside>
             <main class="main">
                 @yield('content')
@@ -421,7 +432,12 @@
                 <a class="join" href="{{ route('register') }}">Daftar GOWES</a>
             </nav>
         </header>
-        <main class="guest-main">@yield('content')</main>
+        <main class="guest-main">
+            @yield('content')
+            <footer style="padding:24px 5vw 18px;text-align:center;font-size:11.5px;color:#94a3b8;opacity:0.6;border-top:1px solid #f1f5f9;">
+                &copy; {{ date('Y') }} GOWES. All rights reserved.
+            </footer>
+        </main>
     @endauth
     <script>
         /* ── Toast dismiss ── */
